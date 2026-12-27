@@ -1,0 +1,56 @@
+import csv
+
+import pytest
+
+from excel_data_toolkit import clean_csv, compare_files, profile_file, validate_columns
+
+
+def write_csv(path, rows):
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def test_profile_counts_nulls_and_duplicates(tmp_path):
+    path = tmp_path / "data.csv"
+    write_csv(path, [{"id": "1", "name": "Ada"}, {"id": "1", "name": "Ada"},
+                     {"id": "2", "name": ""}])
+    report = profile_file(path)
+    assert report.row_count == 3
+    assert report.duplicate_rows == 1
+    assert report.columns[1].null_count == 1
+
+
+def test_clean_csv_normalizes_and_trims(tmp_path):
+    source, target = tmp_path / "raw.csv", tmp_path / "clean.csv"
+    source.write_text("Customer Name, City\n Ada , Delhi \n", encoding="utf-8")
+    assert clean_csv(source, target, normalize_headers=True, trim_values=True) == 1
+    assert target.read_text(encoding="utf-8").splitlines() == [
+        "customer_name,city", "Ada,Delhi"
+    ]
+
+
+def test_validate_columns_reports_missing_and_null():
+    errors = validate_columns(["id", "name"], [{"id": "1", "name": ""}],
+                              required=["id", "email"], non_nullable=["name"])
+    assert "Missing required column: email" in errors
+    assert any("Null value" in error for error in errors)
+
+
+def test_compare_files_detects_all_change_types(tmp_path):
+    old, new = tmp_path / "old.csv", tmp_path / "new.csv"
+    write_csv(old, [{"id": "1", "city": "Delhi"}, {"id": "2", "city": "Pune"}])
+    write_csv(new, [{"id": "1", "city": "Mumbai"}, {"id": "3", "city": "Jaipur"}])
+    result = compare_files(old, new, key="id")
+    assert len(result["added"]) == 1
+    assert len(result["removed"]) == 1
+    assert len(result["changed"]) == 1
+
+
+def test_compare_rejects_duplicate_keys(tmp_path):
+    old, new = tmp_path / "old.csv", tmp_path / "new.csv"
+    write_csv(old, [{"id": "1"}, {"id": "1"}])
+    write_csv(new, [{"id": "1"}])
+    with pytest.raises(ValueError, match="Duplicate key"):
+        compare_files(old, new, key="id")
