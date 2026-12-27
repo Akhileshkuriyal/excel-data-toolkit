@@ -9,14 +9,32 @@ from .models import ColumnProfile, ProfileReport
 
 def _infer_type(values: list[Any]) -> str:
     present = [value for value in values if value is not None and value != ""]
+
     if not present:
         return "empty"
+
     if all(isinstance(value, bool) for value in present):
         return "boolean"
-    if all(isinstance(value, (int, float)) and not isinstance(value, bool) for value in present):
+
+    def is_numeric(value: Any) -> bool:
+        if isinstance(value, bool):
+            return False
+        if isinstance(value, (int, float)):
+            return True
+        if isinstance(value, str):
+            try:
+                float(value.strip())
+                return True
+            except ValueError:
+                return False
+        return False
+
+    if all(is_numeric(value) for value in present):
         return "numeric"
+
     if all(hasattr(value, "isoformat") for value in present):
         return "date/datetime"
+
     return "text/mixed"
 
 

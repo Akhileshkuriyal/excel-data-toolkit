@@ -54,3 +54,14 @@ def test_compare_rejects_duplicate_keys(tmp_path):
     write_csv(new, [{"id": "1"}])
     with pytest.raises(ValueError, match="Duplicate key"):
         compare_files(old, new, key="id")
+def test_profile_infers_numeric_csv_columns(tmp_path):
+    path = tmp_path / "numeric.csv"
+
+    write_csv(path, [
+        {"name": "Ada", "annual_spend": "1250.50"},
+        {"name": "Grace", "annual_spend": "980.00"},
+    ])
+
+    report = profile_file(path)
+
+    assert report.columns[1].inferred_type == "numeric"
