@@ -112,3 +112,12 @@ def test_profile_defaults_to_first_excel_sheet(tmp_path):
 
     assert report.row_count == 1
     assert report.columns[1].name == "name"
+def test_clean_rejects_same_source_and_destination(tmp_path):
+    path = tmp_path / "customers.csv"
+    original_content = "name,city\nAda,London\n"
+    path.write_text(original_content, encoding="utf-8")
+
+    with pytest.raises(ValueError, match="must be different"):
+        clean_csv(path, path, trim_values=True)
+
+    assert path.read_text(encoding="utf-8") == original_content
