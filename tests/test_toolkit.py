@@ -149,3 +149,79 @@ def test_compare_preserves_input_order(tmp_path):
     assert [row["id"] for row in result["added"]] == ["4", "6"]
     assert [row["id"] for row in result["removed"]] == ["2", "5"]
     assert [row["key"] for row in result["changed"]] == ["3", "1"]
+
+from excel_data_toolkit.cli import main, parse_sheet
+
+
+def test_parse_sheet_converts_numeric_index():
+    assert parse_sheet("0") == 0
+    assert parse_sheet("2") == 2
+
+
+def test_parse_sheet_keeps_worksheet_name():
+    assert parse_sheet("Sales") == "Sales"
+
+
+def test_cli_profile_prints_json(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "data.csv"
+    write_csv(path, [{"id": "1", "name": "Ada"}])
+
+    monkeypatch.setattr(
+        "sys.argv", ["excel-toolkit", "profile", str(path)]
+    )
+
+    main()
+
+    output = capsys.readouterr().out
+    assert '"row_count": 1' in output
+
+
+def test_cli_profile_writes_json_file(tmp_path, monkeypatch):
+    path = tmp_path / "data.csv"
+    output = tmp_path / "report.json"
+    write_csv(path, [{"id": "1", "name": "Ada"}])
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["excel-toolkit", "profile", str(path), "--output", str(output)],
+    )
+
+    main()
+
+    assert output.exists()
+    assert '"row_count": 1' in output.read_text(encoding="utf-8")
+
+
+def test_cli_clean_prints_confirmation(tmp_path, monkeypatch, capsys):
+    source = tmp_path / "raw.csv"
+    target = tmp_path / "clean.csv"
+    source.write_text("name\n Ada \n", encoding="utf-8")
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["excel-toolkit", "clean", str(source), str(target), "--trim-values"],
+    )
+
+    main()
+
+    assert target.exists()
+    assert "Wrote 1 rows" in capsys.readouterr().out
+
+
+def test_cli_compare_prints_json(tmp_path, monkeypatch, capsys):
+    old = tmp_path / "old.csv"
+    new = tmp_path / "new.csv"
+    write_csv(old, [{"id": "1", "city": "Delhi"}])
+    write_csv(new, [{"id": "2", "city": "Mumbai"}])
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["excel-toolkit", "compare", str(old), str(new), "--key", "id"],
+    )
+
+    main()
+
+    output = capsys.readouterr().out
+    assert '"added"' in output
+    assert '"removed"' in output
+
