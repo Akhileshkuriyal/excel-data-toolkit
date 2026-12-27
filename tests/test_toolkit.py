@@ -65,3 +65,50 @@ def test_profile_infers_numeric_csv_columns(tmp_path):
     report = profile_file(path)
 
     assert report.columns[1].inferred_type == "numeric"
+
+def create_excel_workbook(path):
+    from openpyxl import Workbook
+
+    workbook = Workbook()
+
+    first = workbook.active
+    first.title = "Customers"
+    first.append(["id", "name"])
+    first.append([1, "Ada"])
+
+    second = workbook.create_sheet("Sales")
+    second.append(["id", "amount"])
+    second.append([101, 2500])
+
+    workbook.save(path)
+
+
+def test_profile_selects_excel_sheet_by_name(tmp_path):
+    path = tmp_path / "data.xlsx"
+    create_excel_workbook(path)
+
+    report = profile_file(path, sheet="Sales")
+
+    assert report.row_count == 1
+    assert report.columns[0].name == "id"
+    assert report.columns[1].name == "amount"
+
+
+def test_profile_selects_excel_sheet_by_index(tmp_path):
+    path = tmp_path / "data.xlsx"
+    create_excel_workbook(path)
+
+    report = profile_file(path, sheet=1)
+
+    assert report.row_count == 1
+    assert report.columns[1].name == "amount"
+
+
+def test_profile_defaults_to_first_excel_sheet(tmp_path):
+    path = tmp_path / "data.xlsx"
+    create_excel_workbook(path)
+
+    report = profile_file(path)
+
+    assert report.row_count == 1
+    assert report.columns[1].name == "name"
