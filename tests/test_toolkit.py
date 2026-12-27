@@ -121,3 +121,31 @@ def test_clean_rejects_same_source_and_destination(tmp_path):
         clean_csv(path, path, trim_values=True)
 
     assert path.read_text(encoding="utf-8") == original_content
+
+def test_compare_preserves_input_order(tmp_path):
+    old_file = tmp_path / "old.csv"
+    new_file = tmp_path / "new.csv"
+
+    old_file.write_text(
+        "id,name\n"
+        "3,Charlie\n"
+        "1,Alice\n"
+        "2,Bob\n"
+        "5,Eve\n",
+        encoding="utf-8",
+    )
+
+    new_file.write_text(
+        "id,name\n"
+        "4,David\n"
+        "3,Charles\n"
+        "1,Alicia\n"
+        "6,Frank\n",
+        encoding="utf-8",
+    )
+
+    result = compare_files(old_file, new_file, key="id")
+
+    assert [row["id"] for row in result["added"]] == ["4", "6"]
+    assert [row["id"] for row in result["removed"]] == ["2", "5"]
+    assert [row["key"] for row in result["changed"]] == ["3", "1"]
